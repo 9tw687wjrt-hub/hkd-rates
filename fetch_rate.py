@@ -1,33 +1,41 @@
 #!/usr/bin/env python3
-"""Fetch the latest HKD->JPY rate and append it to data/hkd_jpy.csv."""
+"""Fetch the latest HKD exchange rates and append them to data/hkd_<code>.csv."""
 import csv
 import json
 import pathlib
 import urllib.request
 
-URL = "https://api.frankfurter.dev/v1/latest?base=HKD&symbols=JPY"
-CSV_PATH = pathlib.Path(__file__).parent / "data" / "hkd_jpy.csv"
+# Add more currency codes here, e.g. ["JPY", "USD", "EUR"]
+CURRENCIES = ["JPY"]
+
+URL = "https://api.frankfurter.dev/v1/latest?base=HKD&symbols={symbols}"
+DATA_DIR = pathlib.Path(__file__).parent / "data"
+
+
+def append_rate(code, date, rate):
+    path = DATA_DIR / f"hkd_{code.lower()}.csv"
+    rows = []
+    if path.exists():
+        with path.open(newline="") as f:
+            rows = list(csv.reader(f))[1:]
+    if any(r[0] == date for r in rows):
+        print(f"{code} {date} already recorded")
+        return
+    rows.append([date, rate])
+    with path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date", f"hkd_{code.lower()}"])
+        w.writerows(rows)
+    print(f"{date}: 1 HKD = {rate} {code}")
 
 
 def main():
-    with urllib.request.urlopen(URL, timeout=30) as resp:
+    url = URL.format(symbols=",".join(CURRENCIES))
+    with urllib.request.urlopen(url, timeout=30) as resp:
         payload = json.load(resp)
-    date, rate = payload["date"], payload["rates"]["JPY"]
-
-    CSV_PATH.parent.mkdir(exist_ok=True)
-    rows = []
-    if CSV_PATH.exists():
-        with CSV_PATH.open(newline="") as f:
-            rows = list(csv.reader(f))[1:]
-    if any(r[0] == date for r in rows):
-        print(f"{date} already recorded")
-        return
-    rows.append([date, rate])
-    with CSV_PATH.open("w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date", "hkd_jpy"])
-        w.writerows(rows)
-    print(f"{date}: 1 HKD = {rate} JPY")
+    DATA_DIR.mkdir(exist_ok=True)
+    for code in CURRENCIES:
+        append_rate(code, payload["date"], payload["rates"][code])
 
 
 if __name__ == "__main__":
