@@ -1,4 +1,4 @@
-name: Fetch HKD/JPY rate
+name: Fetch HKD rates
 
 on:
   schedule:
